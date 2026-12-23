@@ -87,7 +87,14 @@ static void snapshot_line(Buffer *buf) {
     buf->line_restore_text = malloc(len);
     if (buf->line_restore_text) {
         char *text = gb_text(buf->contents);
+        if (text == NULL) {
+            free(buf->line_restore_text);
+            buf->line_restore_text = NULL;
+            buf->line_restore_len = 0;
+            return;
+        }
         memcpy(buf->line_restore_text, text + start, len);
+        free(text);
         buf->line_restore_len = len;
     } else {
         buf->line_restore_len = 0;
@@ -227,10 +234,15 @@ size_t point_get_line(Buffer *buf) {
     if (buf->cur_line) {     // line is known
         return buf->cur_line;
     } else {                 // line must be recalculated
+        char *text = gb_text(buf->contents);
+        if (text == NULL) {
+            return 0;
+        }
+        size_t pos = point_get(buf).pos;
         buf->cur_line = 1;
-        char *c = gb_text(buf->contents);
-        for (size_t i = 0; i < point_get(buf).pos; i++, c++)
-            if (*c == '\n') buf->cur_line++;
+        for (size_t i = 0; i < pos; i++)
+            if (text[i] == '\n') buf->cur_line++;
+        free(text);
         return buf->cur_line;
     }
 }
@@ -273,9 +285,13 @@ size_t get_line_count(Buffer *buf) {
     if (buf->num_lines) {
         return buf->num_lines;
     } else {
+        size_t len = gb_used(buf->contents);
         buf->num_lines = 1;
-        for (char *c = gb_text(buf->contents); *c; c++)
-            if (*c == '\n') buf->num_lines++;
+        for (size_t i = 0; i < len; i++) {
+            if (gb_char_at(buf->contents, i) == '\n') {
+                buf->num_lines++;
+            }
+        }
         return buf->num_lines;
     }
 }
