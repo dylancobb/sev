@@ -1,6 +1,7 @@
 // Point movement, position queries, and navigation Scheme bindings.
 
 #include <stdbool.h>
+#include <stdint.h>
 #include <stdlib.h>
 #include <string.h>
 
@@ -87,7 +88,14 @@ static void snapshot_line(Buffer *buf) {
     buf->line_restore_text = malloc(len);
     if (buf->line_restore_text) {
         char *text = gb_text(buf->contents);
+        if (text == NULL) {
+            free(buf->line_restore_text);
+            buf->line_restore_text = NULL;
+            buf->line_restore_len = 0;
+            return;
+        }
         memcpy(buf->line_restore_text, text + start, len);
+        free(text);
         buf->line_restore_len = len;
     } else {
         buf->line_restore_len = 0;
@@ -227,10 +235,15 @@ size_t point_get_line(Buffer *buf) {
     if (buf->cur_line) {     // line is known
         return buf->cur_line;
     } else {                 // line must be recalculated
+        char *text = gb_text(buf->contents);
+        if (text == NULL) {
+            return 0;
+        }
+        size_t pos = point_get(buf).pos;
         buf->cur_line = 1;
-        char *c = gb_text(buf->contents);
-        for (size_t i = 0; i < point_get(buf).pos; i++, c++)
-            if (*c == '\n') buf->cur_line++;
+        for (size_t i = 0; i < pos; i++)
+            if (text[i] == '\n') buf->cur_line++;
+        free(text);
         return buf->cur_line;
     }
 }
@@ -273,9 +286,13 @@ size_t get_line_count(Buffer *buf) {
     if (buf->num_lines) {
         return buf->num_lines;
     } else {
+        size_t len = gb_used(buf->contents);
         buf->num_lines = 1;
-        for (char *c = gb_text(buf->contents); *c; c++)
-            if (*c == '\n') buf->num_lines++;
+        for (size_t i = 0; i < len; i++) {
+            if (gb_char_at(buf->contents, i) == '\n') {
+                buf->num_lines++;
+            }
+        }
         return buf->num_lines;
     }
 }
@@ -538,11 +555,11 @@ static const char BRACKET_CLOSE[] = ")]}";
 
 static bool is_in_ignored_span(const LineTable *lt, size_t li, size_t pos) {
     const Line *line = &lt->lines[li];
-    uint32_t byte_in_line = (uint32_t)(pos - line->start);
+    uint32_t byte_pos = (uint32_t)pos;
     for (uint32_t i = 0; i < line->hl_span_count; i++) {
         const HLSpan *s = &line->hl_spans[i];
         if (s->style != HL_STRING && s->style != HL_COMMENT) continue;
-        if (byte_in_line >= s->start_byte && byte_in_line < s->end_byte)
+        if (byte_pos >= s->start_byte && byte_pos < s->end_byte)
             return true;
     }
     return false;

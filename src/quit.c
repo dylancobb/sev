@@ -15,17 +15,19 @@ void SDL_AppQuit(void *appstate, SDL_AppResult result) {
         SDL_LogError(SDL_LOG_CATEGORY_ERROR, "Application failed to run");
     }
 
-    scanner_shutdown(&((AppState *)appstate)->scanner);
-    scanner_free(&((AppState *)appstate)->scanner);
     pane_quit();
     buffer_list_quit();
 
     AppState *state = appstate;
 
     if (state) {
-        state_io_save(state);
+        scanner_shutdown(&state->scanner);
+        scanner_free(&state->scanner);
+        if (result == SDL_APP_SUCCESS) {
+            state_io_save(state);
+        }
 
-        if (state->minibuf.buf) {
+        if (state->chibi.ctx && state->minibuf.buf) {
             if (state->minibuf.on_submit != SEXP_FALSE)
                 sexp_release_object(state->chibi.ctx, state->minibuf.on_submit);
             if (state->minibuf.on_cancel != SEXP_FALSE)
@@ -34,16 +36,11 @@ void SDL_AppQuit(void *appstate, SDL_AppResult result) {
 
         register_free_all(state->registers);
         SDL_free(state->macro_buf);
-        if (state->rendererData.renderer)
-            SDL_DestroyRenderer(state->rendererData.renderer);
-
-        if (state->window)
-            SDL_DestroyWindow(state->window);
 
         SDL_Clay_DestroyTextCache();
 
         if (state->rendererData.fonts) {
-            for(size_t i = 0; i < FONT_COUNT; i++) {
+            for (size_t i = 0; i < FONT_COUNT; i++) {
                 TTF_CloseFont(state->rendererData.fonts[i]);
                 state->rendererData.fonts[i] = NULL;
             }
@@ -59,6 +56,12 @@ void SDL_AppQuit(void *appstate, SDL_AppResult result) {
 
         if (state->rendererData.textEngine)
             TTF_DestroyRendererTextEngine(state->rendererData.textEngine);
+
+        if (state->rendererData.renderer)
+            SDL_DestroyRenderer(state->rendererData.renderer);
+
+        if (state->window)
+            SDL_DestroyWindow(state->window);
     }
 
     TTF_Quit();
