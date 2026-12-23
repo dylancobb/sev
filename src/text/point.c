@@ -1,6 +1,7 @@
 // Point movement, position queries, and navigation Scheme bindings.
 
 #include <stdbool.h>
+#include <stdint.h>
 #include <stdlib.h>
 #include <string.h>
 
@@ -554,11 +555,11 @@ static const char BRACKET_CLOSE[] = ")]}";
 
 static bool is_in_ignored_span(const LineTable *lt, size_t li, size_t pos) {
     const Line *line = &lt->lines[li];
-    uint32_t byte_in_line = (uint32_t)(pos - line->start);
+    uint32_t byte_pos = (uint32_t)pos;
     for (uint32_t i = 0; i < line->hl_span_count; i++) {
         const HLSpan *s = &line->hl_spans[i];
         if (s->style != HL_STRING && s->style != HL_COMMENT) continue;
-        if (byte_in_line >= s->start_byte && byte_in_line < s->end_byte)
+        if (byte_pos >= s->start_byte && byte_pos < s->end_byte)
             return true;
     }
     return false;
